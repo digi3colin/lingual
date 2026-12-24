@@ -1,0 +1,2 @@
+# lingual
+Self learning language
