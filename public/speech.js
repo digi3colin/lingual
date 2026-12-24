@@ -4,7 +4,8 @@ const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const canListen = Boolean(Recognition) && window.isSecureContext;
 const synth = window.speechSynthesis;
 
-const isMandarin = (v) => /^(zh[-_]CN|cmn|zh[-_]Hans[-_]CN|zh$)/i.test(v.lang);
+const isMandarin = (v) => /^(zh[-_]CN|cmn|zh[-_]Hans[-_]CN|zho[-_]CHN)/i.test(v.lang);
+const isCantonese = (v) => /^(yue|zh[-_](Hant[-_])?(HK|MO)|zho[-_]HKG)/i.test(v.lang);
 function mandarinVoice() {
   const voices = synth?.getVoices().filter(isMandarin) ?? [];
   // Apple's novelty voices also claim zh-CN; prefer the natural ones.
@@ -32,6 +33,8 @@ export function stopSpeaking() {
 export async function speak(texts, rate = 1) {
   stopSpeaking();
   if (!synth) return false;
+  // With only a Cantonese voice installed the phone would use it. Stay silent.
+  if (!mandarinVoice() && synth.getVoices().some(isCantonese)) return false;
   const run = speakRun;
   for (const text of [texts].flat()) {
     if (run !== speakRun) return true;

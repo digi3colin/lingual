@@ -124,6 +124,20 @@ export function grade(target, heard, { live = false } = {}) {
   return { results, extra };
 }
 
+// Characters used in written Cantonese and not in Putonghua.
+const CANTONESE = /[唔冇佢咗嘅喺哋啲嗰嘢咁嚟攞瞓乜噉嘥]/;
+export const isCantonese = (text) => CANTONESE.test(text);
+
+/** Write a syllable with a given tone mark: ('hao', 3) -> 'hǎo'. */
+export function withTone(base, tone) {
+  if (!tone) return base;
+  const at = /[ae]/.test(base) ? base.search(/[ae]/)
+    : base.includes('ou') ? base.indexOf('o') : base.search(/[iouü](?!.*[iouü])/);
+  if (at < 0) return base;
+  const mark = ['', '\u0304', '\u0301', '\u030c', '\u0300'][tone];
+  return (base.slice(0, at + 1) + mark + base.slice(at + 1)).normalize('NFC');
+}
+
 const TONE_HOW = [
   'light and short, with no pitch of its own',
   'high and flat, like holding a note',
@@ -178,4 +192,13 @@ export function advice(target, result) {
     return `Start with ${target.initial}: ${INITIAL_HOW[target.initial]}.`;
   }
   return `End with ${target.final}: ${finalHow(target)}.`;
+}
+
+/** What the voice should do, for the pitch check. spoken: tone after sandhi. */
+export function toneAdvice(target, spoken, atEnd) {
+  if (target.tone === 3 && spoken === 2) {
+    return 'Before another third tone, this one rises, like tone 2.';
+  }
+  if (spoken === 3 && !atEnd) return 'Tone 3 here stays at the bottom of your voice. Do not let it rise.';
+  return `Tone ${spoken} is ${TONE_HOW[spoken]}.`;
 }

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Lingual: speak Mandarin</title>
-  <meta name="description" content="Read Mandarin aloud and find out straight away which syllables to fix.">
+  <title>Lingual: speak Putonghua</title>
+  <meta name="description" content="Read Putonghua aloud and find out straight away which syllables to fix.">
   <meta name="theme-color" content="#f1f6f2" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#0d1713" media="(prefers-color-scheme: dark)">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%230b7549'/><path d='M7 11q7 16 12 8t6-11' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round'/></svg>">
@@ -29,8 +29,13 @@
 
     <main class="flex flex-1 flex-col overflow-y-auto px-4 pb-4">
       <p id="notice" role="alert" hidden class="mb-3 rounded-lg border border-pen p-3 text-sm"></p>
+      <div id="checks" role="group" aria-label="What to check" class="mx-auto flex shrink-0 rounded-full border border-rule bg-sheet p-1 text-sm font-medium">
+        <button value="words" class="min-h-10 rounded-full px-6 aria-pressed:bg-leaf aria-pressed:text-on-leaf disabled:opacity-40">Words</button>
+        <button value="tones" class="min-h-10 rounded-full px-6 aria-pressed:bg-leaf aria-pressed:text-on-leaf disabled:opacity-40">Tones</button>
+      </div>
       <h1 id="phrase" class="mt-auto flex flex-wrap justify-center gap-x-1.5 gap-y-4 pt-4"></h1>
       <p id="meaning" class="mt-5 text-center text-lg text-pretty text-muted"></p>
+      <div id="chart" class="mt-4 empty:hidden"></div>
       <section id="verdict" aria-live="polite" class="mt-6 mb-auto min-h-40"></section>
     </main>
 
@@ -76,10 +81,10 @@
       <h2 id="settings-title" class="text-lg font-semibold">Settings</h2>
       <form method="dialog"><button class="min-h-11 px-2 font-medium text-leaf">Close</button></form>
     </div>
-    <label class="flex min-h-14 items-center justify-between gap-4 py-2"><span>Wrong tone counts as wrong</span><input type="checkbox" name="strict" class="size-6 shrink-0 accent-leaf"></label>
+    <label class="flex min-h-14 items-center justify-between gap-4 py-2"><span>In the Words check, count a wrong tone as wrong</span><input type="checkbox" name="strict" class="size-6 shrink-0 accent-leaf"></label>
     <label class="flex min-h-14 items-center justify-between gap-4 py-2"><span>Show pinyin</span><input type="checkbox" name="pinyin" class="size-6 shrink-0 accent-leaf"></label>
     <label class="flex min-h-14 items-center justify-between gap-4 py-2"><span>Say the correct version after a mistake</span><input type="checkbox" name="autoplay" class="size-6 shrink-0 accent-leaf"></label>
-    <p class="mt-3 text-sm text-muted">Your browser’s speech service (Google in Chrome, Apple in Safari) turns your voice into text. Lingual keeps no recordings.</p>
+    <p class="mt-3 text-sm text-muted">Your browser’s speech service (Google in Chrome, Apple in Safari) turns your voice into text for the Words check. The Tones check runs on your phone. Lingual keeps no recordings.</p>
   </dialog>
 </body>
 </html>
