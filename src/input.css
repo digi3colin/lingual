@@ -1,0 +1,57 @@
+@import "tailwindcss" source(none);
+@source "../public/index.html";
+@source "../public/app.js";
+
+/* Colours follow a Chinese handwriting book: green ruled squares, red marking pen. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#f1f6f2, #0d1713);
+  --sheet: light-dark(#ffffff, #15231c);
+  --ink: light-dark(#12261e, #e6f0ea);
+  --muted: light-dark(#50645a, #9ab0a4);
+  --rule: light-dark(#9cc5ad, #35604c);
+  --leaf: light-dark(#0b7549, #56cf94);
+  --on-leaf: light-dark(#ffffff, #06130c);
+  --pen: light-dark(#c42d1b, #ff8370);
+  --amber: light-dark(#8f5a00, #ecb94f);
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-leaf: var(--leaf);
+  --color-on-leaf: var(--on-leaf);
+  --color-pen: var(--pen);
+  --color-amber: var(--amber);
+  --font-hanzi: "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "Noto Serif CJK SC", "Noto Serif SC", serif;
+}
+
+@layer base {
+  button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
+}
+
+/* The practice square: solid border, dashed centre lines. */
+@utility tian {
+  background:
+    repeating-linear-gradient(90deg, var(--rule) 0 4px, transparent 4px 8px) 0 50% / 100% 1px no-repeat,
+    repeating-linear-gradient(0deg, var(--rule) 0 4px, transparent 4px 8px) 50% 0 / 1px 100% no-repeat,
+    var(--sheet);
+}
+
+/* Red-pen circle drawn round a wrong syllable. */
+.pen-ring { stroke-dasharray: 100; animation: draw .35s ease-out both; }
+@keyframes draw { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+
+.pulse::before {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: var(--pen); z-index: -1; animation: pulse 1.4s ease-out infinite;
+}
+@keyframes pulse { from { opacity: .5; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .pen-ring, .pulse::before { animation: none; }
+}
