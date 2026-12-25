@@ -23,10 +23,49 @@ export function unlockSpeech() {
 
 let speakRun = 0;
 let current; // keeps a reference: Chrome drops events for collected utterances
+let started = false; // whether `current` is being spoken right now
+let finished = null; // while `current` is queued or speaking: resolves when it is over
 
+/**
+ * Cancelling speech that is queued but not yet started (the silent unlock
+ * included) jams Chrome: nothing plays again until it is restarted. So only
+ * cancel what has started; anything else cancels itself in onstart.
+ */
 export function stopSpeaking() {
   speakRun++;
-  synth?.cancel();
+  if (started) synth.cancel();
+}
+
+/** Resolves false if the text was never spoken. */
+function say(text, rate, run) {
+  finished = new Promise((resolve) => {
+    let heard = false;
+    const u = new SpeechSynthesisUtterance(text);
+    const done = (played) => {
+      clearTimeout(timer);
+      if (current === u) {
+        started = false;
+        finished = null;
+      }
+      resolve(played);
+    };
+    const timer = setTimeout(() => done(heard), 3000 + text.length * 1200);
+    current = u;
+    u.lang = 'zh-CN';
+    const voice = mandarinVoice();
+    if (voice) u.voice = voice;
+    u.rate = rate;
+    u.onstart = () => {
+      heard = true;
+      if (current === u) started = true;
+      if (run !== speakRun) synth.cancel();
+    };
+    // Some browsers skip straight to the end without making a sound.
+    u.onend = () => done(heard);
+    u.onerror = (e) => done(e.error === 'canceled' || e.error === 'interrupted');
+    synth.speak(u);
+  });
+  return finished;
 }
 
 /** Speak each text in turn. Resolves false if nothing could be played. */
@@ -36,19 +75,12 @@ export async function speak(texts, rate = 1) {
   // With only a Cantonese voice installed the phone would use it. Stay silent.
   if (!mandarinVoice() && synth.getVoices().some(isCantonese)) return false;
   const run = speakRun;
+  // No await when idle: iOS wants the first speech to happen inside the tap.
+  if (finished) await finished;
   for (const text of [texts].flat()) {
     if (run !== speakRun) return true;
-    const played = await new Promise((resolve) => {
-      current = new SpeechSynthesisUtterance(text);
-      current.lang = 'zh-CN';
-      const voice = mandarinVoice();
-      if (voice) current.voice = voice;
-      current.rate = rate;
-      current.onend = () => resolve(true);
-      current.onerror = (e) => resolve(e.error === 'canceled' || e.error === 'interrupted');
-      setTimeout(() => resolve(true), 3000 + text.length * 1200);
-      synth.speak(current);
-    });
+    const played = await say(text, rate, run);
+    if (run !== speakRun) return true;
     if (!played) return false;
   }
   return true;
