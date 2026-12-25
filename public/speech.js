@@ -1,17 +1,29 @@
 // Thin wrappers over the browser's speech recognition and speech synthesis.
 
+import { putonghuaVoices } from './voices.js';
+
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 export const canListen = Boolean(Recognition) && window.isSecureContext;
 const synth = window.speechSynthesis;
 
-const isMandarin = (v) => /^(zh[-_]CN|cmn|zh[-_]Hans[-_]CN|zho[-_]CHN)/i.test(v.lang);
-const isCantonese = (v) => /^(yue|zh[-_](Hant[-_])?(HK|MO)|zho[-_]HKG)/i.test(v.lang);
-function mandarinVoice() {
-  const voices = synth?.getVoices().filter(isMandarin) ?? [];
-  // Apple's novelty voices also claim zh-CN; prefer the natural ones.
-  return voices.find((v) => /ting-?ting|google|xiaoxiao|premium|enhanced/i.test(v.name)) ?? voices[0];
-}
+/** Putonghua voices on this device, best first. */
+export const voices = () => putonghuaVoices(synth?.getVoices() ?? []);
+
+let preferred = null; // voiceURI picked in Settings
+export function preferVoice(uri) { preferred = uri; }
+export const chosenVoice = () => voices().find((v) => v.voiceURI === preferred) ?? voices()[0];
+
 synth?.getVoices(); // starts loading in Chrome
+export function onVoicesChange(callback) {
+  synth?.addEventListener?.('voiceschanged', callback);
+}
+
+/** Phones often fill in the voice list late. */
+async function voicesReady() {
+  for (let waited = 0; !synth.getVoices().length && waited < 2000; waited += 100) {
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+  }
+}
 
 /** iOS only lets a page speak later if it first spoke during a tap. */
 export function unlockSpeech() {
@@ -37,7 +49,7 @@ export function stopSpeaking() {
 }
 
 /** Resolves false if the text was never spoken. */
-function say(text, rate, run) {
+function say(text, voice, rate, run) {
   finished = new Promise((resolve) => {
     let heard = false;
     const u = new SpeechSynthesisUtterance(text);
@@ -51,9 +63,8 @@ function say(text, rate, run) {
     };
     const timer = setTimeout(() => done(heard), 3000 + text.length * 1200);
     current = u;
-    u.lang = 'zh-CN';
-    const voice = mandarinVoice();
-    if (voice) u.voice = voice;
+    u.voice = voice;
+    u.lang = voice.lang; // Android goes by this and ignores the voice
     u.rate = rate;
     u.onstart = () => {
       heard = true;
@@ -68,22 +79,27 @@ function say(text, rate, run) {
   return finished;
 }
 
-/** Speak each text in turn. Resolves false if nothing could be played. */
+/**
+ * Speak each text in turn, only ever in Putonghua.
+ * Resolves 'ok', 'no-voice' or 'failed'.
+ */
 export async function speak(texts, rate = 1) {
   stopSpeaking();
-  if (!synth) return false;
-  // With only a Cantonese voice installed the phone would use it. Stay silent.
-  if (!mandarinVoice() && synth.getVoices().some(isCantonese)) return false;
+  if (!synth) return 'failed';
   const run = speakRun;
   // No await when idle: iOS wants the first speech to happen inside the tap.
   if (finished) await finished;
+  if (!synth.getVoices().length) await voicesReady();
+  if (run !== speakRun) return 'ok';
+  // Without a voice the phone would choose one, and it may choose Cantonese.
+  const voice = chosenVoice();
+  if (!voice) return 'no-voice';
   for (const text of [texts].flat()) {
-    if (run !== speakRun) return true;
-    const played = await say(text, rate, run);
-    if (run !== speakRun) return true;
-    if (!played) return false;
+    const played = await say(text, voice, rate, run);
+    if (run !== speakRun) return 'ok';
+    if (!played) return 'failed';
   }
-  return true;
+  return 'ok';
 }
 
 /**

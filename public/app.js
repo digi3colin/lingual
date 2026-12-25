@@ -1,6 +1,6 @@
 import { DECKS } from './phrases.js';
 import { syllables, grade, advice, toneAdvice, withTone, isCantonese } from './grade.js';
-import { canListen, listen, speak, stopSpeaking, unlockSpeech } from './speech.js';
+import { canListen, listen, speak, stopSpeaking, unlockSpeech, voices, chosenVoice, preferVoice, onVoicesChange } from './speech.js';
 import { canRecord, record } from './record.js';
 import { track, gradeTones, spokenTones, shapesFor } from './pitch.js';
 
@@ -233,10 +233,12 @@ async function play(texts, rate) {
   endTurn();
   if (phase === 'listening') reset();
   render();
-  if (!(await speak(texts, rate))) {
-    $('notice').textContent = 'Your phone couldn’t play Mandarin speech. Add a Chinese (Mainland) voice in its text-to-speech settings.';
-    $('notice').hidden = false;
-  }
+  const outcome = await speak(texts, rate);
+  if (outcome === 'ok') { if (canListen) $('notice').hidden = true; return; }
+  $('notice').textContent = outcome === 'no-voice'
+    ? 'This phone has no Putonghua voice, so nothing was played. Add one, then reload. iPhone: search Settings for “Voices” and add Chinese (China mainland). Android: search Settings for “Text-to-speech” and install Chinese (China).'
+    : 'Your phone couldn’t play the voice. Check that the sound is on, or choose another voice in Settings.';
+  $('notice').hidden = false;
 }
 
 /** A lone character can be read differently from how it sounds in this phrase. */
@@ -453,6 +455,7 @@ for (const [opener, id] of [['open-decks', 'decks'], ['open-settings', 'settings
   $(opener).onclick = () => {
     if (phase === 'listening') { endTurn(); reset(); render(); }
     if (id === 'decks') renderDecks();
+    else renderVoices();
     $(id).showModal();
   };
   // A tap on the dialog element itself, outside its padding box, is the backdrop.
@@ -477,6 +480,26 @@ $('add-form').onsubmit = (e) => {
   $('add-text').value = '';
   $('decks').close();
   openDeck('mine', mine.indexOf(added[0]));
+};
+
+function renderVoices() {
+  const list = voices();
+  $('voice').replaceChildren(...(list.length ? list : [null]).map((v) => {
+    const option = el('option', '', v ? `${v.name.replace(/ \(.*/, '')} (${/TW/i.test(v.lang) ? 'Taiwan' : 'China mainland'})` : 'No Putonghua voice found');
+    option.value = v?.voiceURI ?? '';
+    return option;
+  }));
+  $('voice').disabled = !list.length;
+  $('voice').value = chosenVoice()?.voiceURI ?? '';
+}
+preferVoice(settings.voice);
+renderVoices();
+onVoicesChange(renderVoices);
+$('voice').onchange = () => {
+  settings.voice = $('voice').value;
+  save('settings', settings);
+  preferVoice(settings.voice);
+  play(phraseText(), 0.95);
 };
 
 for (const box of $('settings').querySelectorAll('input')) {
